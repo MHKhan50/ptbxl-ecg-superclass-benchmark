@@ -15,3 +15,5 @@ reports/figures/
 *.pth
 .env
 hf/model/*.pt
+hf/space/examples/
+hf/*.onnx

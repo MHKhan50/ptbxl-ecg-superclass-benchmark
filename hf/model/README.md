@@ -22,6 +22,7 @@ A compact 1D residual network (about 0.19 M parameters) that scores a 10-second,
 
 > **Research use only. Not a medical device.** Outputs are model scores against PTB-XL labels. They are not diagnoses, triage or treatment advice and must not be used for patient care.
 
+- Demo (runs in the browser): [ECG Superclass Check](https://huggingface.co/spaces/MHkhan50/ecg-superclass-check)
 - Code, training and full evaluation: [github.com/MHKhan50/ptbxl-ecg-superclass-benchmark](https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark)
 - Paper: *Small Convolutional Networks for PTB-XL Superclasses: A Five-Seed Comparison with Patient-Level Intervals and Selective Prediction* (Zenodo, [doi:10.5281/zenodo.24467013](https://doi.org/10.5281/zenodo.24467013))
 - Software (code, notebooks, results): [doi:10.5281/zenodo.24407647](https://doi.org/10.5281/zenodo.24407647)
@@ -45,6 +46,7 @@ For context (from the repository, seed ensembles with 1,000 patient-level bootst
 - `resnet_s23_best.pt`: PyTorch checkpoint, a dictionary with `model_state_dict`, `model_name`, `config` and `labels`. It loads with `torch.load(..., weights_only=True)`.
 - `config.json`: architecture arguments, lead order, training-fold normalisation (per-lead mean and std in mV), per-label thresholds, abstention rule and test metrics.
 - `model.py`: the network definition.
+- `resnet_s23.onnx`: the same network exported to ONNX (opset 17; input `ecg` of shape 1 × 12 × 1000, normalised; output `logits`, apply a sigmoid). Largest difference from the PyTorch logits on test inputs: about 1e-6. Used by the demo with ONNX Runtime Web.
 
 ## Use
 

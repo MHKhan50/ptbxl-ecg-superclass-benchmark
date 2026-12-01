@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG Superclass Check</title>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<style>
+  :root { --blue:#1F4E9C; --yellow:#E3A800; --red:#C8102E; --green:#5FA65A; --ink:#1c2430; --muted:#5b6573; --line:#dfe3ea; --bg:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1000px; margin:0 auto; padding:28px 20px 48px; }
+  h1 { margin:0 0 4px; font-size:26px; color:var(--blue); }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .warn { border-left:4px solid var(--red); background:#fff; padding:10px 14px; margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:720px){ .grid { grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  button { background:var(--blue); color:#fff; border:0; border-radius:6px; padding:9px 16px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  select, input[type=file] { font:inherit; margin:0 0 10px; max-width:100%; }
+  .hint { color:var(--muted); font-size:13px; margin:8px 0 0; }
+  #status { margin:18px 0 8px; font-weight:600; }
+  #verdict { margin:0 0 12px; padding:12px 14px; border-radius:6px; background:#fff; border:1px solid var(--line); display:none; }
+  #verdict.ok { border-left:4px solid var(--green); }
+  #verdict.abstain { border-left:4px solid var(--yellow); }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; display:none; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { background:#eef2f8; font-weight:600; }
+  td.num { font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:#e7ebf1; border-radius:4px; position:relative; min-width:90px; }
+  .bar span { position:absolute; left:0; top:0; bottom:0; background:var(--blue); border-radius:4px; }
+  .bar i { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ink); }
+  #check { font-size:13px; color:var(--muted); margin:8px 0 0; }
+  canvas { width:100%; background:#fff; border:1px solid var(--line); border-radius:8px; margin-top:16px; display:none; }
+  footer { color:var(--muted); font-size:13px; margin-top:24px; }
+  a { color:var(--blue); }
+</style>
+</head>
+<body>
+<main>
+  <h1>ECG Superclass Check</h1>
+  <p class="sub">A 1D ResNet trained on PTB-XL scores a 10-second 12-lead ECG for five diagnostic superclasses and sets low-confidence records aside. The model runs in your browser; your file is not uploaded anywhere.</p>
+  <div class="warn"><b>Research demo only. Not a medical device.</b> Outputs are model scores against PTB-XL labels, not a diagnosis. Do not use for patient care.</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Your ECG</h2>
+      <input type="file" id="files" multiple accept=".csv,.npy,.hea,.dat">
+      <div><button id="runFile" disabled>Score uploaded ECG</button></div>
+      <p class="hint">WFDB (<code>.hea</code> + <code>.dat</code>, format 16, any sampling rate), or CSV/NPY with 12 leads in the order I, II, III, aVR, aVL, aVF, V1–V6, in mV at 100 Hz. The first 10 seconds are used.</p>
+    </div>
+    <div class="card">
+      <h2>Or an example</h2>
+      <select id="ex">
+        <option value="ptbxl_00001.csv">PTB-XL record 00001</option>
+        <option value="ptbxl_00002.csv">PTB-XL record 00002</option>
+        <option value="ptbxl_00003.csv">PTB-XL record 00003</option>
+      </select>
+      <div><button id="runEx" disabled>Score example</button></div>
+      <p class="hint">Records from PTB-XL 1.0.3 (PhysioNet, CC BY 4.0). They may be from the training folds.</p>
+    </div>
+  </div>
+
+  <div id="status">Loading model…</div>
+  <div id="verdict"></div>
+  <table id="tbl">
+    <thead><tr><th>Label</th><th>Meaning</th><th>Probability</th><th></th><th>Threshold</th><th>Above</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="check"></p>
+  <canvas id="plot" width="1800" height="1300"></canvas>
+
+  <footer id="foot"></footer>
+</main>
+
+<script>
+const REPO = "MHkhan50/ptbxl-ecg-resnet";
+const BASE = "https://huggingface.co/" + REPO + "/resolve/main/";
+let CFG = null, SESSION = null, REF = {};
+const $ = id => document.getElementById(id);
+
+function fail(msg) { $("status").textContent = msg; $("status").style.color = "var(--red)"; }
+function ok(msg) { $("status").textContent = msg; $("status").style.color = ""; }
+
+async function init() {
+  try {
+    ort.env.wasm.numThreads = 1;
+    CFG = await (await fetch(BASE + "config.json")).json();
+    SESSION = await ort.InferenceSession.create(BASE + "resnet_s23.onnx");
+    try { REF = await (await fetch("examples/reference.json")).json(); } catch (e) { REF = {}; }
+    $("runFile").disabled = false; $("runEx").disabled = false;
+    const t = CFG.test_fold_10;
+    $("foot").innerHTML = 'Model: <a href="https://huggingface.co/' + REPO + '">' + REPO + '</a> · test fold macro AUROC ' +
+      t.macro_auroc.toFixed(3) + ' · thresholds chosen on the validation fold · code: ' +
+      '<a href="https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark">ptbxl-ecg-superclass-benchmark</a> · ' +
+      'data: PTB-XL 1.0.3 (Wagner et al., 2020; CC BY 4.0).';
+    ok("Model ready.");
+  } catch (e) { fail("Could not load the model: " + e.message); }
+}
+
+// ---------- readers: all return {sig: Float32Array[12], fs} with sig[i] in mV ----------
+function parseCSV(text) {
+  const rows = text.trim().split(/\r?\n/).map(r => r.split(/[,;\t]/).map(s => s.trim()));
+  if (rows.length && rows[0].some(v => v === "" || isNaN(Number(v)))) rows.shift();
+  const a = rows.map(r => r.map(Number));
+  return toLeads(a);
+}
+function toLeads(a) {
+  const nr = a.length, nc = a[0] ? a[0].length : 0;
+  let sig;
+  if (nc === 12) sig = [...Array(12)].map((_, j) => Float32Array.from(a, r => r[j]));
+  else if (nr === 12) sig = a.map(r => Float32Array.from(r));
+  else throw new Error("Expected 12 columns (or 12 rows) in the order " + CFG.input.leads.join(", ") + ".");
+  if (sig.some(s => s.some(v => !isFinite(v)))) throw new Error("The file has values that are not numbers.");
+  return { sig, fs: 100 };
+}
+function parseNPY(buf) {
+  const u8 = new Uint8Array(buf);
+  if (u8[0] !== 0x93 || String.fromCharCode(...u8.slice(1, 6)) !== "NUMPY") throw new Error("Not a .npy file.");
+  const major = u8[6], dv = new DataView(buf);
+  const hlen = major === 1 ? dv.getUint16(8, true) : dv.getUint32(8, true);
+  const hstart = major === 1 ? 10 : 12;
+  const header = new TextDecoder().decode(u8.slice(hstart, hstart + hlen));
+  const descr = /'descr':\s*'([^']+)'/.exec(header)[1];
+  const fortran = /'fortran_order':\s*True/.test(header);
+  const shape = /'shape':\s*\(([^)]*)\)/.exec(header)[1].split(",").map(s => s.trim()).filter(Boolean).map(Number);
+  if (shape.length !== 2) throw new Error("Expected a 2-D array.");
+  const off = hstart + hlen, n = shape[0] * shape[1];
+  const T = { "<f4": Float32Array, "<f8": Float64Array, "<i2": Int16Array, "<i4": Int32Array }[descr];
+  if (!T) throw new Error("Unsupported .npy type " + descr + " (use float32 or float64).");
+  const flat = new T(buf.slice(off, off + n * T.BYTES_PER_ELEMENT));
+  const [r, c] = shape, a = [];
+  for (let i = 0; i < r; i++) { const row = []; for (let j = 0; j < c; j++) row.push(fortran ? flat[j * r + i] : flat[i * c + j]); a.push(row); }
+  return toLeads(a);
+}
+function parseWFDB(heaText, datFiles) {
+  const lines = heaText.split(/\r?\n/).filter(l => l.trim() && !l.startsWith("#"));
+  const head = lines[0].trim().split(/\s+/);
+  const nsig = parseInt(head[1]); const fs = parseFloat((head[2] || "250").split("/")[0]);
+  const specs = lines.slice(1, 1 + nsig).map(l => {
+    const f = l.trim().split(/\s+/);
+    const g = /^([\d.eE+-]+)?(?:\(([-\d]+)\))?(?:\/(\S+))?/.exec(f[2] || "") || [];
+    const adczero = f[4] !== undefined ? parseInt(f[4]) : 0;
+    return { file: f[0], fmt: f[1].split(/[x:+]/)[0], gain: parseFloat(g[1]) || 200,
+             base: g[2] !== undefined ? parseInt(g[2]) : adczero, units: g[3] || "mV", name: (f[8] || "").toUpperCase() };
+  });
+  if (specs.some(s => s.fmt !== "16")) throw new Error("Only WFDB format 16 is supported here.");
+  const byFile = {};
+  specs.forEach((s, i) => (byFile[s.file] = byFile[s.file] || []).push(i));
+  const out = new Array(nsig);
+  for (const [file, idx] of Object.entries(byFile)) {
+    const buf = datFiles[file];
+    if (!buf) throw new Error("Missing " + file + " - select the .hea and .dat files together.");
+    const d = new Int16Array(buf.slice(0, Math.floor(buf.byteLength / 2) * 2));
+    const k = idx.length, n = Math.floor(d.length / k);
+    idx.forEach((si, j) => {
+      const s = specs[si], scale = /^u/i.test(s.units) ? 1000 : 1;
+      const a = new Float32Array(n);
+      for (let t = 0; t < n; t++) a[t] = (d[t * k + j] - s.base) / s.gain / scale;
+      out[si] = a;
+    });
+  }
+  const names = specs.map(s => s.name);
+  const missing = CFG.input.leads.filter(l => !names.includes(l));
+  if (missing.length) throw new Error("Missing leads: " + missing.join(", "));
+  return { sig: CFG.input.leads.map(l => out[names.indexOf(l)]), fs };
+}
+
+// ---------- preprocessing ----------
+function to100Hz(sig, fs) {
+  let res = sig;
+  if (fs !== 100) {
+    const k = fs / 100;
+    if (Number.isInteger(k)) {          // average each block of k samples, then keep one value per block
+      res = sig.map(s => { const n = Math.floor(s.length / k), o = new Float32Array(n);
+        for (let i = 0; i < n; i++) { let acc = 0; for (let j = 0; j < k; j++) acc += s[i * k + j]; o[i] = acc / k; } return o; });
+    } else {                            // linear interpolation
+      res = sig.map(s => { const n = Math.floor(s.length / k), o = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const x = i * k, a = Math.floor(x), b = Math.min(a + 1, s.length - 1); o[i] = s[a] + (s[b] - s[a]) * (x - a); } return o; });
+    }
+  }
+  if (res[0].length < 1000) throw new Error("The ECG must be at least 10 seconds long.");
+  return res.map(s => s.slice(0, 1000));
+}
+
+async function score(sig, refKey) {
+  const x = new Float32Array(12 * 1000);
+  for (let i = 0; i < 12; i++) for (let t = 0; t < 1000; t++) x[i * 1000 + t] = (sig[i][t] - CFG.input.mean[i]) / CFG.input.std[i];
+  const out = await SESSION.run({ ecg: new ort.Tensor("float32", x, [1, 12, 1000]) });
+  const p = Array.from(out.logits.data, z => 1 / (1 + Math.exp(-z)));
+  const conf = p.reduce((s, v) => s + Math.max(v, 1 - v), 0) / p.length;
+  const thr = CFG.abstention.threshold;
+  const found = CFG.labels.filter((k, i) => p[i] >= CFG.thresholds[k]);
+  const v = $("verdict"); v.style.display = "block";
+  if (conf < thr) { v.className = "abstain"; v.innerHTML = "<b>Low confidence (" + conf.toFixed(2) + " &lt; " + thr + ").</b> The model would set this record aside for expert review rather than label it."; }
+  else { v.className = "ok"; v.innerHTML = "<b>Confidence " + conf.toFixed(2) + ".</b> Labels above threshold: <b>" + (found.length ? found.join(", ") : "none") + "</b>."; }
+  $("tbl").querySelector("tbody").innerHTML = CFG.labels.map((k, i) => {
+    const t = CFG.thresholds[k];
+    return "<tr><td><b>" + k + "</b></td><td>" + CFG.label_names[k] + "</td><td class='num'>" + p[i].toFixed(3) +
+      "</td><td><div class='bar'><span style='width:" + (p[i] * 100).toFixed(1) + "%'></span><i style='left:" + (t * 100) + "%'></i></div></td><td class='num'>" +
+      t.toFixed(2) + "</td><td>" + (p[i] >= t ? "yes" : "no") + "</td></tr>";
+  }).join("");
+  $("tbl").style.display = "table";
+  if (refKey && REF[refKey]) {
+    const diff = Math.max(...REF[refKey].map((r, i) => Math.abs(r - p[i])));
+    $("check").textContent = "Check against the PyTorch model on the same record: largest difference " + diff.toExponential(1) + (diff < 1e-3 ? " (matches)." : " (does NOT match).");
+  } else $("check").textContent = "";
+  plot(sig);
+  ok("Done.");
+}
+
+function plot(sig) {
+  const c = $("plot"), g = c.getContext("2d"); c.style.display = "block";
+  const W = c.width, H = c.height, padL = 70, padT = 20, cw = (W - padL * 2) / 2, rh = (H - padT - 50) / 6;
+  g.clearRect(0, 0, W, H); g.font = "26px system-ui, sans-serif"; g.textBaseline = "middle";
+  const names = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"];
+  for (let i = 0; i < 12; i++) {
+    const col = Math.floor(i / 6), row = i % 6, x0 = padL + col * (cw + padL), y0 = padT + row * rh, mid = y0 + rh / 2;
+    g.strokeStyle = "#e7ebf1"; g.lineWidth = 1;
+    for (let s = 0; s <= 10; s++) { const x = x0 + s * cw / 10; g.beginPath(); g.moveTo(x, y0 + 6); g.lineTo(x, y0 + rh - 6); g.stroke(); }
+    g.fillStyle = "#5b6573"; g.fillText(names[i], x0 - 60, mid);
+    const s = sig[i]; let mx = 0.5; for (const v of s) mx = Math.max(mx, Math.abs(v));
+    g.strokeStyle = "#1F4E9C"; g.lineWidth = 2; g.beginPath();
+    for (let t = 0; t < 1000; t++) { const x = x0 + t * cw / 999, y = mid - s[t] / mx * (rh / 2 - 8); t ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.fillStyle = "#5b6573"; g.fillText("0–10 seconds (grid: 1 s); each lead scaled to its own range", padL, H - 22);
+}
+
+async function readFiles() {
+  const files = Array.from($("files").files);
+  if (!files.length) throw new Error("Choose an ECG file first.");
+  const hea = files.find(f => f.name.toLowerCase().endsWith(".hea"));
+  if (hea) {
+    const dats = {};
+    for (const f of files) if (!f.name.toLowerCase().endsWith(".hea")) dats[f.name] = await f.arrayBuffer();
+    const r = parseWFDB(await hea.text(), dats); return to100Hz(r.sig, r.fs);
+  }
+  const f = files[0];
+  const r = f.name.toLowerCase().endsWith(".npy") ? parseNPY(await f.arrayBuffer()) : parseCSV(await f.text());
+  return to100Hz(r.sig, r.fs);
+}
+
+$("runFile").onclick = async () => { ok("Scoring…"); try { await score(await readFiles(), null); } catch (e) { fail(e.message); } };
+$("runEx").onclick = async () => {
+  ok("Scoring…");
+  try { const name = $("ex").value; const r = parseCSV(await (await fetch("examples/" + name)).text()); await score(to100Hz(r.sig, 100), name); }
+  catch (e) { fail(e.message); }
+};
+init();
+</script>
+</body>
+</html>

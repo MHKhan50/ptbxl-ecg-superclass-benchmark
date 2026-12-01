@@ -4,6 +4,8 @@
 
 **1D CNN and 1D ResNet baselines for multi-label ECG classification on PTB-XL, with seed variation, patient-level intervals and selective prediction.**
 
+Demo: [ECG Superclass Check](https://huggingface.co/spaces/MHkhan50/ecg-superclass-check) (runs in the browser) · Model: [MHkhan50/ptbxl-ecg-resnet](https://huggingface.co/MHkhan50/ptbxl-ecg-resnet)
+
 The models predict the five PTB-XL diagnostic superclasses: `NORM`, `MI`, `STTC`, `CD` and `HYP`.
 
 > **Research use only. Not a medical device.** Outputs are model scores against dataset labels. They are not diagnoses, triage or treatment advice and must not be used for patient care.
