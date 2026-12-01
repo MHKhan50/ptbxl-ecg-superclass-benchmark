@@ -24,7 +24,7 @@
 \small Independent researcher, Glasgow, United Kingdom\\
 \small \href{mailto:muzammal@masmatixinnovations.co.uk}{muzammal@masmatixinnovations.co.uk}\\
 \small ORCID: \href{https://orcid.org/0009-0001-2570-5686}{0009-0001-2570-5686}}
-\date{\small November 2026}
+\date{\small December 2026}
 
 \begin{document}
 \maketitle
@@ -124,6 +124,7 @@ prediction, the confidence of a record is the mean over classes of $\max(p, 1-p)
 seeds' probabilities, with 95\% patient-level bootstrap intervals. Macro F1 uses validation thresholds.}
 \label{tab:main}
 \small
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 Model & Params & Macro AUROC & Ensemble macro AUROC & Ensemble macro F1 at 100 / 80 / 50\% kept \\
@@ -133,7 +134,7 @@ Model & Params & Macro AUROC & Ensemble macro AUROC & Ensemble macro F1 at 100 /
 \midrule
 \multicolumn{5}{l}{ResNet $-$ CNN (ensembles): $+0.0090$ [$+0.0068$, $+0.0113$]; ResNet higher in 4 of 5 paired seeds.}\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{Residual versus plain.} Table~\ref{tab:main} gives the main numbers. Per seed, the residual network
