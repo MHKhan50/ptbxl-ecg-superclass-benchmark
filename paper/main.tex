@@ -145,7 +145,15 @@ zero. The mean macro F1 of single runs is 0.745 for the residual and 0.736 for t
 about 0.01 to both. The residual network's mean single-run AUROC (0.925) matches the 0.9253 of a recent re-run of
 \code{resnet1d\_wang} \citep{abreu2025code2} with fewer than half its parameters, and its seed ensemble (0.932)
 is at the level of the 0.930 originally reported \citep{strodthoff2021benchmarks}; both figures come from other
-training pipelines, so these are not paired comparisons.
+training pipelines, so these are not paired comparisons. Figure~\ref{fig:seeds} shows the five paired seeds and the two ensembles.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fig_seeds.pdf}
+\caption{Test macro AUROC of each seed (lines join the two architectures trained with the same seed) and of the
+seed ensembles with 95\% patient-level bootstrap intervals.}
+\label{fig:seeds}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -167,7 +175,8 @@ AP, 1D ResNet    & 0.924 & 0.835 & 0.824 & 0.842 & 0.672 \\
 \paragraph{Where the errors are.} Table~\ref{tab:labels} shows that the residual network's gain comes mainly from
 myocardial infarction (+0.012 AUROC, +0.022 AP) and conduction disturbance; on ST/T change the two are equal.
 Hypertrophy is the weakest class for both, with AP near 0.67, well below the other four. Hypertrophy is the rarest
-superclass in PTB-XL \citep{wagner2020ptbxl}, and it is the class where a small model should be trusted least.
+superclass in PTB-XL \citep{wagner2020ptbxl}, and it is the class where a small model should be trusted least. Figure~\ref{fig:perclass} (left) puts each class's AP next to its test prevalence, the AP of a
+random ranking.
 
 \begin{figure}[t]
 \centering
@@ -190,7 +199,16 @@ per class, and the Brier score. Both models are well calibrated on every class, 
 macro ECE is $0.028 \pm 0.005$ for the plain and $0.029 \pm 0.005$ for the residual network, and $0.024$ and $0.025$
 for the seed ensembles. The residual network has the lower Brier score (0.083 against 0.087), which reflects its
 better discrimination rather than better calibration. HYP has the lowest ECE and Brier score only because it is the
-rarest class (12\% of test records), so most of its probabilities are close to zero.
+rarest class (12\% of test records), so most of its probabilities are close to zero. Figure~\ref{fig:perclass} (right) shows the per-class ECE with its spread over seeds; the seed-to-seed
+spread is as large as the difference between the two architectures.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_per_class.pdf}
+\caption{Left: per-class average precision, mean over five seeds (Table~\ref{tab:labels}); red marks: test
+prevalence. Right: per-class expected calibration error, mean $\pm$ SD over five seeds (Table~\ref{tab:calib}).}
+\label{fig:perclass}
+\end{figure}
 
 \begin{table}[t]
 \centering
