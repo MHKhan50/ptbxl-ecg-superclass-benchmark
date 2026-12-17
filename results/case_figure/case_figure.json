@@ -1,0 +1,74 @@
+{
+ "rule": "Cases are chosen by a fixed rule on the whole of fold 10, not by eye:\n  * the ECG labelled only NORM with the highest NORM score,\n  * the ECG with an MI label and the highest MI score,\n  * the ECG with an MI label and the lowest MI score (a missed infarction),\n  * the ECG with the lowest mean confidence (the one the selective rule sends to expert review first).\nFor each case the shading shows how much the score of the case's class drops when a 0.5 s window is set to the lead\nmean (0 after normalisation) in all twelve leads at once.",
+ "ecgs_scored": 2198,
+ "window_s": 0.5,
+ "stride_s": 0.1,
+ "shown_leads": [
+  "II",
+  "V2",
+  "V5"
+ ],
+ "cases": [
+  {
+   "ecg_id": 15391,
+   "kind": "normal, correct",
+   "focus": "NORM",
+   "reference": [
+    "NORM"
+   ],
+   "p": {
+    "NORM": 0.9951,
+    "MI": 0.0008,
+    "STTC": 0.0006,
+    "CD": 0.0042,
+    "HYP": 0.0007
+   }
+  },
+  {
+   "ecg_id": 7751,
+   "kind": "infarction, found",
+   "focus": "MI",
+   "reference": [
+    "MI"
+   ],
+   "p": {
+    "NORM": 0.0,
+    "MI": 0.9997,
+    "STTC": 0.169,
+    "CD": 0.3691,
+    "HYP": 0.0243
+   }
+  },
+  {
+   "ecg_id": 7895,
+   "kind": "infarction, missed",
+   "focus": "MI",
+   "reference": [
+    "MI"
+   ],
+   "p": {
+    "NORM": 0.9815,
+    "MI": 0.002,
+    "STTC": 0.0054,
+    "CD": 0.0027,
+    "HYP": 0.0026
+   }
+  },
+  {
+   "ecg_id": 15421,
+   "kind": "sent to expert review",
+   "focus": "CD",
+   "reference": [
+    "CD",
+    "MI"
+   ],
+   "p": {
+    "NORM": 0.0131,
+    "MI": 0.7201,
+    "STTC": 0.5361,
+    "CD": 0.5139,
+    "HYP": 0.3569
+   }
+  }
+ ]
+}

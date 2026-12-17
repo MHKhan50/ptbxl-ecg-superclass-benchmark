@@ -59,6 +59,12 @@ Calibration (expected calibration error, 15 bins, mean over seeds): macro ECE 0.
 
 ![Per-label AUROC and selective macro F1](results/kaggle-2026-11-19/fig_auroc_selective.png)
 
+Four fold-10 records scored by the released model, chosen by a fixed rule (`src/cardionet/casefig.py`,
+`notebooks/ptbxl_case_figure_cpu.ipynb`). The missed infarction is scored NORM with high confidence: of 550 test records
+with an MI label, 107 fall below the MI threshold and only 16 of those are set aside by the confidence rule.
+
+![Example records with time-occlusion shading](results/case_figure/ptbxl_cases.png)
+
 ## Paper
 
 `paper/main.tex` (PDF: `paper/main.pdf`): *Small Convolutional Networks for PTB-XL Superclasses: A Five-Seed Comparison with Patient-Level Intervals and Selective Prediction*. The trained ResNet is on Hugging Face: [MHkhan50/ptbxl-ecg-resnet](https://huggingface.co/MHkhan50/ptbxl-ecg-resnet).

@@ -193,6 +193,29 @@ score, single residual runs keep on average 87\% of test records (84\% for the p
 abstaining (about 0.05 macro F1 at half coverage) is real but modest: low confidence flags some of the errors, not
 most of them.
 
+\paragraph{Example records.} Figure~\ref{fig:cases} shows four test records scored by the released model (residual
+network, seed 23), chosen by a fixed rule over all 2,198 records of fold 10 rather than by eye: the record labelled
+only NORM with the highest NORM score, the MI records with the highest and the lowest MI score, and the record with
+the lowest confidence. The shading shows where hiding 0.5\,s of all twelve leads lowers the score of the named class.
+For the normal record it is spread over the whole trace, as expected when the evidence is the absence of abnormal
+beats; for the detected infarction it is strongest over the first half of the strip. The missed infarction
+(record 7895, MI score 0.002, NORM 0.98) is the more important case: of the 550 test records with an MI label, 107
+fall below the MI threshold, 64 of them with a NORM score above its threshold, and only 16 of the 107 are set aside by
+the confidence rule. PTB-XL's MI label includes old infarctions, which can leave little trace in a 10\,s, 100\,Hz
+recording, so some of these misses may be limits of the signal rather than of the model; the selective rule does not
+catch them because the model is confidently wrong.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_cases.pdf}
+\caption{Four fold-10 records scored by the released residual network (leads II, V2 and V5 shown; 10\,s at 100\,Hz).
+Red shading: drop in the score of the named class when a 0.5\,s window is set to the lead mean in all twelve leads
+(darker is a larger drop; none where the score is already near zero). Right: scores of the five superclasses, green
+for classes in the reference label; red marks: decision thresholds. Selection rule and scores in
+\code{results/case\_figure/}.}
+\label{fig:cases}
+\end{figure}
+
 \paragraph{Calibration.} Selective prediction relies on the predicted probabilities, so we also measure how well
 they match observed frequencies (Table~\ref{tab:calib}): expected calibration error (ECE) with 15 equal-width bins
 per class, and the Brier score. Both models are well calibrated on every class, with ECE between 0.02 and 0.04;
