@@ -205,9 +205,9 @@ the confidence rule. PTB-XL's MI label includes old infarctions, which can leave
 recording, so some of these misses may be limits of the signal rather than of the model; the selective rule does not
 catch them because the model is confidently wrong.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/fig_cases.pdf}
+\includegraphics[width=0.92\linewidth]{figures/fig_cases.png}
 \caption{Four fold-10 records scored by the released residual network (leads II, V2 and V5 shown; 10\,s at 100\,Hz).
 Red shading: drop in the score of the named class when a 0.5\,s window is set to the lead mean in all twelve leads
 (darker is a larger drop; none where the score is already near zero). Right: scores of the five superclasses, green
