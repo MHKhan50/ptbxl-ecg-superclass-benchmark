@@ -76,13 +76,17 @@ validation data; and a released, reproducible package (code, Kaggle notebook, pe
 
 \section{Related work}
 
-\citet{strodthoff2021benchmarks} compared convolutional, recurrent and wavelet-feature models on all PTB-XL tasks
+Deep networks trained on raw ECGs reach cardiologist-level performance on single-lead rhythm classification
+\citep{hannun2019cardiologist} and on 12-lead abnormality detection \citep{ribeiro2020automatic}; reviews of deep
+learning for ECG data \citep{hong2020ecgreview} and for time-series classification in general
+\citep{ismailfawaz2019tsc} describe the convolutional and residual designs we use. \citet{strodthoff2021benchmarks} compared convolutional, recurrent and wavelet-feature models on all PTB-XL tasks
 and found that residual and Inception-style 1D networks were strongest; on the superclasses their best model,
 \code{resnet1d\_wang}, reached macro AUROC 0.930. Their \code{resnet1d\_wang} adapts the
 fully convolutional time-series baseline of \citet{wang2017tsc}, and \code{xresnet1d101} follows the residual design
 of \citet{he2016resnet}. A recent re-run of these baselines with repeated training reports superclass macro AUROC
 of 0.9253 (SD 0.003) for \code{resnet1d\_wang} with 451k parameters and 0.9148 (SD 0.002) for
-\code{xresnet1d101} with 1.88M parameters \citep{abreu2025code2}. Selective classification, in which a model may
+\code{xresnet1d101} with 1.88M parameters \citep{abreu2025code2}. Self-supervised pretraining on PTB-XL and
+other public ECG collections is studied by \citet{mehari2022selfsupervised}; we train from scratch. Selective classification, in which a model may
 abstain and is judged on the records it keeps, was formalised for deep networks by
 \citet{geifman2017selective}; we use a simple confidence score rather than a learned rejection head.
 
@@ -90,7 +94,7 @@ Calibration and prevalence shift for chest X-ray classifiers are studied in \cit
 
 \section{Data and setup}
 
-\paragraph{Data.} We use PTB-XL version 1.0.3 at 100\,Hz (12 leads, 10\,s, 1,000 samples per lead). Each diagnostic
+\paragraph{Data.} We use PTB-XL \citep{wagner2020ptbxl} version 1.0.3 from PhysioNet \citep{goldberger2000physionet} at 100\,Hz (12 leads, 10\,s, 1,000 samples per lead). Each diagnostic
 SCP statement of a record is mapped to its \code{diagnostic\_class}; a record is kept if it has at least one of the
 five superclasses, which leaves 21,388 of the 21,799 records. Folds 1--8 form the training set (17,084 records), fold 9
 the validation set (2,146) and fold 10 the test set (2,158); the code checks that no patient appears in more than one
@@ -109,9 +113,9 @@ improved for 5 epochs and keeping the best checkpoint. Each model is trained wit
 one Kaggle GPU; a run takes 0.5--1.7 minutes and stops after 11--20 epochs.
 
 \paragraph{Evaluation.} Macro AUROC over the five classes on the test fold is the main score, with average
-precision per class. For F1, each class gets its own threshold, chosen from $\{0.10, 0.15, \dots, 0.90\}$ to maximise
+precision per class, which is more informative than AUROC when positives are rare \citep{saito2015precision}. For F1, each class gets its own threshold, chosen from $\{0.10, 0.15, \dots, 0.90\}$ to maximise
 F1 on the validation fold. The seed ensemble averages the five seeds' probabilities and uses the mean of their
-thresholds. Intervals are 95\% percentile intervals from 1,000 bootstrap resamples of test patients, so that all
+thresholds. Intervals are 95\% percentile intervals from 1,000 bootstrap resamples \citep{efron1979bootstrap} of test patients, so that all
 records of one patient move together; the ResNet$-$CNN difference is computed on the same resamples. For selective
 prediction, the confidence of a record is the mean over classes of $\max(p, 1-p)$; we keep the most confident
 100\% to 50\% of test records and report macro F1 on the kept records.
@@ -194,9 +198,11 @@ abstaining (about 0.05 macro F1 at half coverage) is real but modest: low confid
 most of them.
 
 \paragraph{Example records.} Figure~\ref{fig:cases} shows four test records scored by the released model (residual
-network, seed 23), chosen by a fixed rule over all 2,198 records of fold 10 rather than by eye: the record labelled
+network, seed 23), chosen by a fixed rule over all 2,198 records of fold 10 (the 2,158 test records and 40 without a superclass label)
+rather than by eye: the record labelled
 only NORM with the highest NORM score, the MI records with the highest and the lowest MI score, and the record with
-the lowest confidence. The shading shows where hiding 0.5\,s of all twelve leads lowers the score of the named class.
+the lowest confidence. The shading shows where hiding 0.5\,s of all twelve leads lowers the score of the named class, an occlusion
+analysis in the sense of \citet{zeiler2014visualizing}.
 For the normal record it is spread over the whole trace, as expected when the evidence is the absence of abnormal
 beats; for the detected infarction it is strongest over the first half of the strip. The missed infarction
 (record 7895, MI score 0.002, NORM 0.98) is the more important case: of the 550 test records with an MI label, 107
@@ -217,8 +223,8 @@ for classes in the reference label; red marks: decision thresholds. Selection ru
 \end{figure}
 
 \paragraph{Calibration.} Selective prediction relies on the predicted probabilities, so we also measure how well
-they match observed frequencies (Table~\ref{tab:calib}): expected calibration error (ECE) with 15 equal-width bins
-per class, and the Brier score. Both models are well calibrated on every class, with ECE between 0.02 and 0.04;
+they match observed frequencies (Table~\ref{tab:calib}): expected calibration error (ECE) \citep{naeini2015ece,guo2017calibration} with 15 equal-width bins
+per class, and the Brier score \citep{brier1950verification}. Both models are well calibrated on every class, with ECE between 0.02 and 0.04;
 macro ECE is $0.028 \pm 0.005$ for the plain and $0.029 \pm 0.005$ for the residual network, and $0.024$ and $0.025$
 for the seed ensembles. The residual network has the lower Brier score (0.083 against 0.087), which reflects its
 better discrimination rather than better calibration. HYP has the lowest ECE and Brier score only because it is the
