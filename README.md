@@ -153,3 +153,9 @@ Record Python/PyTorch versions, random seed, config, git commit, dataset version
 Software (code, notebooks, results): [doi:10.5281/zenodo.24407647](https://doi.org/10.5281/zenodo.24407647).
 
 If you use this software, cite the repository and the PTB-XL dataset paper listed in `docs/REFERENCES.md`.
+
+## Authors
+
+**Muzammal Hussain**
+
+Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom (ORCID: [0009-0001-2570-5686](https://orcid.org/0009-0001-2570-5686)).
