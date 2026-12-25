@@ -1,6 +1,7 @@
 # PTB-XL ECG Superclass Benchmark v0.3.1
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24407647.svg)](https://doi.org/10.5281/zenodo.24407647)
+[![tests](https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark/actions/workflows/tests.yml/badge.svg)](https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark/actions/workflows/tests.yml)
 
 **1D CNN and 1D ResNet baselines for multi-label ECG classification on PTB-XL, with seed variation, patient-level intervals and selective prediction.**
 
