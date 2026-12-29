@@ -138,6 +138,15 @@ reports/             generated metrics (not committed by default)
 
 Record Python/PyTorch versions, random seed, config, git commit, dataset version and dataset checksum in each run's `run_metadata.json`. The default seed is 17.
 
+## Limitations
+
+- One dataset, one test fold and one acquisition site, so the results say nothing about other hospitals or devices.
+- Labels are the five superclasses, which hide large differences within each class.
+- The confidence score is a heuristic, not a calibrated probability of error, and the selective-prediction curve is not a clinical safety guarantee.
+- The residual network has more parameters than the plain one (195k against 76k), so the comparison does not separate the effect of the shortcuts from that of size.
+- No hyperparameter tuning beyond the fixed setting; the comparison with published baselines is unpaired.
+- Research artefacts, not intended for diagnosis.
+
 ## Citation
 
 ```bibtex
